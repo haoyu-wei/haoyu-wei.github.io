@@ -513,6 +513,7 @@ a{color:inherit}
 .jmp .paper-authors{font-size:.9375rem}
 .jmp-foot{display:flex;flex-wrap:wrap;gap:.875rem 1.25rem;align-items:center;margin-top:.5rem}
 .jmp-cta-slot{display:inline-flex}
+.jmp-cta-slot[hidden]{display:none}
 /* the single strongest call to action on the site */
 .jmp-cta{
   display:inline-flex;align-items:center;gap:.5rem;
@@ -525,6 +526,8 @@ a{color:inherit}
 }
 .jmp-cta:hover{transform:translateY(-1px);box-shadow:var(--shadow-lift)}
 .jmp-cta svg{width:14px;height:14px;display:block;flex:none}
+/* the slides: same shape, outlined, so the draft stays the main button */
+.jmp-cta.is-secondary{background:none;color:var(--key)}
 .jmp-cta.is-pending{
   background:none;color:var(--muted);
   border:1px dashed var(--rule-strong);
@@ -1120,26 +1123,30 @@ a{color:inherit}
                           by …" and disappears by itself once that date has passed
                           (move it later if you will miss it).
         data-unavailable  "no" normally. "yes" ONLY in an emergency: the download
-                          button becomes "Temporarily unavailable", and a line below
-                          says the draft is being revised and the new version will
-                          be posted by your data-revision date ("shortly" if that is
-                          "" or already past).
+                          button becomes "Temporarily unavailable", the slides button
+                          is hidden, and a line below says the draft is being revised
+                          and the new version will be posted by your data-revision
+                          date ("shortly" if that is "" or already past).
       To post a new draft:
         1. upload the new PDF as HW_JMP.pdf ("Add files via upload", same name);
         2. set data-version to that day;
         3. set data-revision back to "" (even if you posted early, or the
            "will be posted by" line stays up until the promised date);
-        4. after an emergency, set data-unavailable back to "no".
+        4. after an emergency, set data-unavailable back to "no";
+        5. if the title or abstract changed, update them below (the title also
+           appears in the Research map above).
+      To post new slides: upload them as HW_JMP_slides.pdf (same name). Nothing to
+      set here. If that file is not in the repository, the button does not appear.
       After any change, wait a minute or two for the site to update, then reload
       it and check that the card reads as you intended.
-      In an emergency, "yes" does not take the PDF itself offline: its own address
-      keeps working until HW_JMP.pdf is deleted. Because this repository is public,
-      every PDF ever uploaded also stays in its history on GitHub; removing one for
-      good takes a history rewrite plus a request to GitHub Support, and copies
-      people have already downloaded remain.
+      In an emergency, "yes" does not take the PDFs themselves offline: their own
+      addresses keep working until the files are deleted. Because this repository
+      is public, every PDF ever uploaded also stays in its history on GitHub;
+      removing one for good takes a history rewrite plus a request to GitHub
+      Support, and copies people have already downloaded remain.
     -->
     <article class="jmp paper match" id="jmp-paper" data-topics="did semiparam tmle"
-             data-version="2026-10-23"
+             data-version="2026-12-24"
              data-revision=""
              data-unavailable="no"
     >
@@ -1153,7 +1160,7 @@ a{color:inherit}
               <button class="card-close" type="button" aria-label="Close">esc ✕</button>
             </span>
             <p class="card-authors"><span class="me">Haoyu Wei</span>, Yuhao Deng, Yixiao Sun</p>
-            <p class="card-abstract">Staggered difference-in-differences designs face a control-group trade-off: using only never-treated units discards information, whereas imposing parallel trends against several untreated cohorts creates over-identifying restrictions and a different efficiency problem. We instead pool all not-yet-treated units into a sliding risk set and condition on the frozen pre-adoption history of each target cohort. The resulting sequential conditional-parallel-trends model accommodates dynamic selection through time-varying covariates and past outcomes while remaining exactly identified: apart from restrictions implied by the support of the outcome, it places no restriction on the observed data. We derive efficient influence functions for group-period and prespecified aggregate effects and propose a cross-fitted doubly robust one-step estimator and a pairwise targeted minimum loss-based estimator (TMLE) that updates each group-period target separately. The Horvitz&ndash;Thompson-normalized targeted estimator attains efficiency under a product-rate condition on the outcome-regression and inverse-risk-ratio errors, and a <span style="white-space:nowrap">root-<em>n</em></span> bridge transfers the result to H&aacute;jek normalization under additional conditions. In a finite-support design, exact population calculations corroborate double-robust consistency, and the proposed one-step and pairwise targeted estimators show near-nominal Monte Carlo coverage at the largest sample size when at least one nuisance working model is correctly specified.</p>
+            <p class="card-abstract">We study staggered difference-in-differences under conditional parallel trends with time-varying covariates. Each cohort has its own pre-adoption history of covariates and outcomes, which we hold fixed across periods. In each period, we use all units still untreated at the end of that period to identify the cohort&rsquo;s mean outcome change in the absence of treatment. We characterize when changes inferred from different comparison groups are consistent with a single joint distribution of potential outcomes. Under overlap and moment conditions, this is possible if and only if the implied conditional means of the untreated outcome lie in the convex hull of its support. This restriction applies at every date from adoption through the last period of interest, for almost every history in each cohort. We derive semiparametric efficiency bounds for group-period effects and their weighted averages. The support restrictions leave these bounds unchanged whenever all the implied means are strictly interior. We propose a cross-fitted, doubly robust estimator that attains the bounds under suitable rate and regularity conditions.</p>
           </span>
         </span>
       </h3>
@@ -1162,6 +1169,7 @@ a{color:inherit}
         <span class="jmp-cta-slot" id="jmp-link">
           <span class="jmp-cta is-pending">The draft will appear soon</span>
         </span>
+        <span class="jmp-cta-slot" id="jmp-slides" hidden></span>
         <span class="jmp-version" id="jmp-version" hidden></span>
         <span class="tags">
           <span class="tag" data-field="x">cross-field</span>
@@ -1798,9 +1806,10 @@ a{color:inherit}
   // Rename here if the files are named differently in the repository.
   // Anything not uploaded yet quietly keeps its placeholder — never a broken link.
   var ASSETS = {
-    photo: "HW.JPG",
-    cv:    "HW_CV.pdf",
-    jmp:   "HW_JMP.pdf"
+    photo:  "HW.JPG",
+    cv:     "HW_CV.pdf",
+    jmp:    "HW_JMP.pdf",
+    slides: "HW_JMP_slides.pdf"
   };
 
   // Ask the server whether a file is actually there. Opened straight from disk
@@ -1896,6 +1905,7 @@ a{color:inherit}
   (function mountJMP(){
     var card = document.getElementById("jmp-paper");
     var slot = document.getElementById("jmp-link");
+    var slidesSlot = document.getElementById("jmp-slides");
     var versionEl = document.getElementById("jmp-version");
     var notice = document.getElementById("jmp-notice");
     if(!card || !slot) return;
@@ -1922,7 +1932,17 @@ a{color:inherit}
       notice.hidden = false;
     }
 
-    if(unavailable){
+    // the version in the address makes browsers fetch a new file, not a cached one
+    function button(url, cls, icon, label){
+      return '<a class="' + cls + '" href="' + url + (version ? "?v=" + isoDay(version) : "") +
+             '" target="_blank" rel="noopener">' +
+          '<svg viewBox="0 0 16 16" aria-hidden="true" fill="none" stroke="currentColor" ' +
+               'stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round">' +
+            '<path d="' + icon + '"/>' +
+          '</svg>' + label + '</a>';
+    }
+
+    if(unavailable){                     // the slides stay hidden too
       slot.innerHTML = '<span class="jmp-cta is-pending">Temporarily unavailable</span>';
       var why = "The current draft is temporarily unavailable while it is being revised. ";
       if(revisionAhead) say(why + "The new version will be posted by ", revision, ".");
@@ -1932,14 +1952,8 @@ a{color:inherit}
 
     fileExists(ASSETS.jmp).then(function(ok){
       if(!ok) return;                    // "The draft will appear soon" stays
-      // the version in the address makes browsers fetch a new draft, not a cached one
-      var href = ASSETS.jmp + (version ? "?v=" + isoDay(version) : "");
-      slot.innerHTML =
-        '<a class="jmp-cta" href="' + href + '" target="_blank" rel="noopener">' +
-          '<svg viewBox="0 0 16 16" aria-hidden="true" fill="none" stroke="currentColor" ' +
-               'stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round">' +
-            '<path d="M8 1.5v8.5M4.5 7L8 10.5 11.5 7M2 13.5h12"/>' +
-          '</svg>Download the draft</a>';
+      slot.innerHTML = button(ASSETS.jmp, "jmp-cta",
+        "M8 1.5v8.5M4.5 7L8 10.5 11.5 7M2 13.5h12", "Download the draft");
       if(version && versionEl){
         versionEl.textContent = "This version: ";
         versionEl.appendChild(timeEl(version));
@@ -1948,6 +1962,13 @@ a{color:inherit}
       // still ahead, and not a date left over from before the posted version
       if(revisionAhead && !(version && revision <= version))
         say("A revised version will be posted by ", revision, ".");
+    });
+
+    fileExists(ASSETS.slides).then(function(ok){
+      if(!ok || !slidesSlot) return;     // no slides uploaded, no button
+      slidesSlot.innerHTML = button(ASSETS.slides, "jmp-cta is-secondary",
+        "M1.5 2.5h13v8.5h-13zM8 11v3M5 14h6", "View the slides");
+      slidesSlot.hidden = false;
     });
   })();
 
