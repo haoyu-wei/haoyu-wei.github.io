@@ -535,8 +535,11 @@ a{color:inherit}
   cursor:default;
 }
 .jmp-cta.is-pending:hover{transform:none;box-shadow:none}
-/* which draft is posted, and whether a newer one is on its way */
+/* which draft and slides are posted, and whether a newer draft is on its way */
+.jmp-versions{display:grid;gap:.1875rem}
+.jmp-versions[hidden]{display:none}
 .jmp-version{font-family:var(--mono);font-size:.6875rem;color:var(--muted)}
+.jmp-version-label{display:inline-block;min-width:7ch}   /* width of "Slides:", so the dates line up */
 .jmp-notice{
   margin:0;font-size:.875rem;line-height:1.5;color:var(--ink-soft);
   border-left:2px solid var(--key);padding:.125rem 0 .125rem .75rem;
@@ -1114,10 +1117,13 @@ a{color:inherit}
 
     <!-- ---- the job market paper, nested at the top ---- -->
     <!--
-      JOB MARKET PAPER STATUS: the three data-… lines on the <article> just below.
+      JOB MARKET PAPER STATUS: the four data-… lines on the <article> just below.
       Keep both quotes on each line.
         data-version      the day you uploaded the current HW_JMP.pdf, as "YYYY-MM-DD".
-                          Shown as "This version: …" beside the download button.
+                          Shown as "Draft: …" beside the buttons.
+        data-slides-version
+                          the same for HW_JMP_slides.pdf. Shown as "Slides: …" on
+                          the line below.
         data-revision     the date you promise the next draft by, as "YYYY-MM-DD",
                           or "" for none. Shows "A revised version will be posted
                           by …" and disappears by itself once that date has passed
@@ -1135,8 +1141,11 @@ a{color:inherit}
         4. after an emergency, set data-unavailable back to "no";
         5. if the title or abstract changed, update them below (the title also
            appears in the Research map above).
-      To post new slides: upload them as HW_JMP_slides.pdf (same name). Nothing to
-      set here. If that file is not in the repository, the button does not appear.
+      To post new slides:
+        1. upload them as HW_JMP_slides.pdf (same name);
+        2. set data-slides-version to that day.
+      If that file is not in the repository, neither the slides button nor its date
+      appears.
       After any change, wait a minute or two for the site to update, then reload
       it and check that the card reads as you intended.
       In an emergency, "yes" does not take the PDFs themselves offline: their own
@@ -1147,6 +1156,7 @@ a{color:inherit}
     -->
     <article class="jmp paper match" id="jmp-paper" data-topics="did semiparam tmle"
              data-version="2026-12-24"
+             data-slides-version="2026-12-29"
              data-revision=""
              data-unavailable="no"
     >
@@ -1170,7 +1180,10 @@ a{color:inherit}
           <span class="jmp-cta is-pending">The draft will appear soon</span>
         </span>
         <span class="jmp-cta-slot" id="jmp-slides" hidden></span>
-        <span class="jmp-version" id="jmp-version" hidden></span>
+        <span class="jmp-versions" hidden>
+          <span class="jmp-version" id="jmp-version" hidden></span>
+          <span class="jmp-version" id="jmp-slides-version" hidden></span>
+        </span>
         <span class="tags">
           <span class="tag" data-field="x">cross-field</span>
           <span class="tag" data-field="ci">staggered DiD</span>
@@ -1878,7 +1891,7 @@ a{color:inherit}
   /* ---------- job market paper ---------- */
   // Its version, revision and emergency settings are data-* attributes on the
   // card (#jmp-paper). Being plain text there, a wrong value inside the quotes
-  // can at worst hide the version line or the notice; it cannot stop this script.
+  // can at worst hide a version line or the notice; it cannot stop this script.
   var MONTHS = ["January", "February", "March", "April", "May", "June", "July",
                 "August", "September", "October", "November", "December"];
 
@@ -1906,16 +1919,16 @@ a{color:inherit}
     var card = document.getElementById("jmp-paper");
     var slot = document.getElementById("jmp-link");
     var slidesSlot = document.getElementById("jmp-slides");
-    var versionEl = document.getElementById("jmp-version");
     var notice = document.getElementById("jmp-notice");
     if(!card || !slot) return;
 
     function setting(name){ return (card.getAttribute("data-" + name) || "").trim(); }
-    ["version", "revision"].forEach(function(name){
+    ["version", "slides-version", "revision"].forEach(function(name){
       if(setting(name) && !parseDay(setting(name)))
         console.warn('#jmp-paper data-' + name + ' should look like "2026-10-23", not "' + setting(name) + '"');
     });
     var version = parseDay(setting("version"));
+    var slidesVersion = parseDay(setting("slides-version"));
     var revision = parseDay(setting("revision"));
     var unavailable = /^(yes|true)$/i.test(setting("unavailable"));
     var now = new Date();
@@ -1933,13 +1946,23 @@ a{color:inherit}
     }
 
     // the version in the address makes browsers fetch a new file, not a cached one
-    function button(url, cls, icon, label){
-      return '<a class="' + cls + '" href="' + url + (version ? "?v=" + isoDay(version) : "") +
+    function button(url, date, cls, icon, label){
+      return '<a class="' + cls + '" href="' + url + (date ? "?v=" + isoDay(date) : "") +
              '" target="_blank" rel="noopener">' +
           '<svg viewBox="0 0 16 16" aria-hidden="true" fill="none" stroke="currentColor" ' +
                'stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round">' +
             '<path d="' + icon + '"/>' +
           '</svg>' + label + '</a>';
+    }
+
+    // "Draft: <date>" in the line with this id; no valid date, no line
+    function showVersion(id, label, date){
+      var line = document.getElementById(id);
+      if(!date || !line) return;
+      line.innerHTML = '<span class="jmp-version-label">' + label + ':</span> ';
+      line.appendChild(timeEl(date));
+      line.hidden = false;
+      line.parentNode.hidden = false;
     }
 
     if(unavailable){                     // the slides stay hidden too
@@ -1952,13 +1975,9 @@ a{color:inherit}
 
     fileExists(ASSETS.jmp).then(function(ok){
       if(!ok) return;                    // "The draft will appear soon" stays
-      slot.innerHTML = button(ASSETS.jmp, "jmp-cta",
+      slot.innerHTML = button(ASSETS.jmp, version, "jmp-cta",
         "M8 1.5v8.5M4.5 7L8 10.5 11.5 7M2 13.5h12", "Download the draft");
-      if(version && versionEl){
-        versionEl.textContent = "This version: ";
-        versionEl.appendChild(timeEl(version));
-        versionEl.hidden = false;
-      }
+      showVersion("jmp-version", "Draft", version);
       // still ahead, and not a date left over from before the posted version
       if(revisionAhead && !(version && revision <= version))
         say("A revised version will be posted by ", revision, ".");
@@ -1966,9 +1985,10 @@ a{color:inherit}
 
     fileExists(ASSETS.slides).then(function(ok){
       if(!ok || !slidesSlot) return;     // no slides uploaded, no button
-      slidesSlot.innerHTML = button(ASSETS.slides, "jmp-cta is-secondary",
+      slidesSlot.innerHTML = button(ASSETS.slides, slidesVersion, "jmp-cta is-secondary",
         "M1.5 2.5h13v8.5h-13zM8 11v3M5 14h6", "View the slides");
       slidesSlot.hidden = false;
+      showVersion("jmp-slides-version", "Slides", slidesVersion);
     });
   })();
 
